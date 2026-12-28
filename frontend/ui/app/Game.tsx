@@ -74,6 +74,7 @@ import {
   upsertLocalScore,
   type LocalLeaderboardsByMode,
 } from './localCoop';
+import { parseEmbedConfig, postGameReady, postGameResult } from './embedBridge';
 import styles from './page.module.css';
 
 const EuropeMap = dynamic(() => import('./EuropeMapClient'), { ssr: false });
@@ -201,6 +202,12 @@ function Game() {
   const [game, dispatch] = useGame();
   const auth = useAuth();
   const { theme } = useTheme();
+  const [embedConfig] = useState(() =>
+    parseEmbedConfig(typeof window !== 'undefined' ? window.location.search : ''),
+  );
+  const startedAtRef = useRef<number>(Date.now());
+  const postedResultRef = useRef(false);
+  const autoStartedRef = useRef(false);
   const [isLocalCoop, setIsLocalCoop] = useState(false);
   const [isLocalCoopOpen, setIsLocalCoopOpen] = useState(false);
   const [localPlayers, setLocalPlayers] = useState<string[]>(defaultLocalPlayers);
@@ -348,6 +355,7 @@ function Game() {
     answerRequestId.current += 1;
     checkingAnswer.current = false;
     savedResultRef.current = false;
+    postedResultRef.current = false;
     setIsHistorySubmitting(false);
     clearMap();
     dispatch({ type: 'reset', phase });
@@ -419,6 +427,8 @@ function Game() {
       }
       setIsChoosingHistoryEra(false);
       savedResultRef.current = false;
+      postedResultRef.current = false;
+      startedAtRef.current = Date.now();
       dispatch({ type: 'modeLoaded', mode, questions, countryGuessGameId: countryGuessGame?.id, historyEra: era });
     } catch (error) {
       if (requestId === modeRequestId.current) {
@@ -857,6 +867,46 @@ function Game() {
   ]);
 
   useEffect(() => {
+    if (!embedConfig.isEmbedded) return;
+    postGameReady();
+  }, [embedConfig.isEmbedded]);
+
+  useEffect(() => {
+    if (!embedConfig.isEmbedded || !isMapLoaded || !embedConfig.modeId || autoStartedRef.current) return;
+    const mode = GAME_MODES.find((candidate) => candidate.id === embedConfig.modeId);
+    if (!mode) return;
+    autoStartedRef.current = true;
+    void selectMode(mode, mode.kind === 'history' ? embedConfig.era : undefined);
+  });
+
+  useEffect(() => {
+    if (
+      !embedConfig.isEmbedded ||
+      game.phase !== 'completed' ||
+      !game.activeMode ||
+      game.questions.length === 0 ||
+      postedResultRef.current
+    ) {
+      return;
+    }
+    postedResultRef.current = true;
+    const totalQuestions = game.questions.length;
+    const correct = game.correctAnswers;
+    const wrong = Math.max(0, totalQuestions - correct);
+    const durationMs = game.activeMode.kind === 'countryGuess'
+      ? game.elapsedMs
+      : Math.max(0, Date.now() - startedAtRef.current);
+    postGameResult({
+      score: game.points,
+      correct,
+      wrong,
+      missed: 0,
+      totalQuestions,
+      durationMs,
+    });
+  }, [embedConfig.isEmbedded, game.activeMode, game.correctAnswers, game.elapsedMs, game.phase, game.points, game.questions.length]);
+
+  useEffect(() => {
     const requestIdle = window.requestIdleCallback
       ? (callback: IdleRequestCallback) => window.requestIdleCallback(callback, { timeout: 800 })
       : (callback: IdleRequestCallback) => window.setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 0 }), 150);
@@ -999,17 +1049,19 @@ function Game() {
                 : gameText.localCoop.buttonLabel}
             </button>
           </FloatingPanel>
-          <FloatingPanel position="top-right" priority="high">
-            <AccountControls
-              user={auth.user}
-              onLogin={() => setIsAuthOpen(true)}
-              onOpenProfile={() => setIsProfileOpen(true)}
-              onLogout={() => {
-                setIsProfileOpen(false);
-                auth.logout();
-              }}
-            />
-          </FloatingPanel>
+          {!embedConfig.isEmbedded && (
+            <FloatingPanel position="top-right" priority="high">
+              <AccountControls
+                user={auth.user}
+                onLogin={() => setIsAuthOpen(true)}
+                onOpenProfile={() => setIsProfileOpen(true)}
+                onLogout={() => {
+                  setIsProfileOpen(false);
+                  auth.logout();
+                }}
+              />
+            </FloatingPanel>
+          )}
         </>
       )}
       {gameState === 'started' && (

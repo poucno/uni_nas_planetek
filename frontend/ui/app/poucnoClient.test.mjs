@@ -34,3 +34,23 @@ test('registerCustomMapQuestions and checkPoucnoQuestionAnswer grade pin distanc
   assert.equal(far.correctness, 'no');
   assert.ok(far.distanceKm > 800);
 });
+
+test('registerCustomMapQuestions supports country-polygon grading', async () => {
+  const [q] = registerCustomMapQuestions([
+    {
+      question: 'Poišči Slovenijo',
+      latitude: 46.12,
+      longitude: 14.82,
+      locationName: 'Slovenija',
+      country: 'Slovenia',
+    },
+  ]);
+
+  const inside = await checkPoucnoQuestionAnswer({
+    questionId: q.id,
+    answer: { lat: 46.5547, lng: 15.6459 }, // Maribor, inside Slovenia
+  });
+  assert.equal(inside.correctness, 'yes');
+  assert.equal(inside.points, 1000);
+  assert.equal(inside.distanceKm, 0);
+});

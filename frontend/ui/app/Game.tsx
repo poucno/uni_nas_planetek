@@ -217,6 +217,7 @@ function Game() {
       longitude: number;
       locationName?: string | null;
       fact?: string | null;
+      country?: string | null;
     }[] | null
   >(null);
   const [pendingCustomQuestions, setPendingCustomQuestions] = useState<
@@ -227,6 +228,7 @@ function Game() {
       longitude: number;
       locationName?: string | null;
       fact?: string | null;
+      country?: string | null;
     }[] | null
   >(null);
   const isEmbeddedAutoLaunch = embedConfig.isEmbedded && (embedConfig.modeId !== null || embedConfig.isCustom);
@@ -936,6 +938,7 @@ function Game() {
             longitude?: number | null;
             locationName?: string | null;
             fact?: string | null;
+            country?: string | null;
           }[];
         };
         if (parsed.type === 'start' && Array.isArray(parsed.questions)) {
@@ -947,6 +950,7 @@ function Game() {
               longitude: number;
               locationName?: string | null;
               fact?: string | null;
+              country?: string | null;
             } =>
               typeof q.question === 'string' &&
               typeof q.latitude === 'number' &&

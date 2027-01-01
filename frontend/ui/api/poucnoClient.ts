@@ -100,6 +100,7 @@ type CustomMapQuestionInput = {
   longitude: number;
   locationName?: string | null;
   fact?: string | null;
+  country?: string | null;
 };
 
 const mapQuestionStore = new Map<number, StoredMapQuestion>();
@@ -194,7 +195,7 @@ export function registerCustomMapQuestions(
       fact: item.fact ?? '',
       locationName: item.locationName ?? undefined,
       correctAnswer: { lng: item.longitude, lat: item.latitude },
-      country: null,
+      country: item.country ?? null,
     };
     mapQuestionStore.set(id, stored);
     return {

@@ -80,7 +80,7 @@ import styles from './page.module.css';
 const EuropeMap = dynamic(() => import('./EuropeMapClient'), { ssr: false });
 
 import { LngLat as MapLngLat, Marker, setWorkerUrl } from 'maplibre-gl';
-setWorkerUrl('maplibre-gl-worker.mjs');
+setWorkerUrl(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/maplibre-gl-worker.mjs`);
 
 const LEADERBOARD_CONTENT: LeaderboardContent = {
   ...gameText.leaderboard,

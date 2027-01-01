@@ -1,4 +1,8 @@
 import { requestJson } from './api';
+import {
+  checkPoucnoHistoryAnswer,
+  getPoucnoHistoryQuestions,
+} from './poucnoClient';
 import type {
   HistoryAnswer,
   HistoryEra,
@@ -73,6 +77,9 @@ const isHistoryFeedback = (value: unknown): value is HistoryFeedback =>
     (value.kind === 'interpretation' && typeof value.correctAnswer === 'string'));
 
 export const getHistoryQuestions = async (era: HistoryEra): Promise<HistoryQuestion[]> => {
+  if (process.env.NEXT_PUBLIC_POUCNO_MODE === 'true') {
+    return getPoucnoHistoryQuestions(era);
+  }
   const data = await requestJson(`/history/questions?${new URLSearchParams({ era })}`);
   if (!Array.isArray(data) || !data.every(isHistoryQuestion)) {
     throw new TypeError('Strežnik je vrnil neveljavna zgodovinska vprašanja.');
@@ -81,6 +88,9 @@ export const getHistoryQuestions = async (era: HistoryEra): Promise<HistoryQuest
 };
 
 export const checkHistoryAnswer = async (questionId: number, answer: HistoryAnswer): Promise<HistoryFeedback> => {
+  if (process.env.NEXT_PUBLIC_POUCNO_MODE === 'true') {
+    return checkPoucnoHistoryAnswer(questionId, answer);
+  }
   const data = await requestJson('/history/questions/check', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

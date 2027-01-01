@@ -2,6 +2,7 @@ import type { LngLat } from '@/api/types';
 
 // Enak zapis števil kot formatScore v knjižnici komponent (6.400, ne 6400)
 const scoreFormat = new Intl.NumberFormat('sl-SI', { useGrouping: 'always' });
+const ASSET_BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
 export const gameText = {
   metadata: {
@@ -13,31 +14,31 @@ export const gameText = {
       name: 'Glavna mesta',
       description: 'Razišči glavna mesta Evrope.',
       icon: '🏙️',
-      image: '/modes/capitals.svg',
+      image: `${ASSET_BASE}/modes/capitals.svg`,
     },
     countriesAndRegions: {
       name: 'Države in regije',
       description: 'Odkrij države in njihove regije.',
       icon: '🗺️',
-      image: '/modes/countries.svg',
+      image: `${ASSET_BASE}/modes/countries.svg`,
     },
     guessCountry: {
       name: 'Ugotovi državo',
       description: 'Na zemljevidu je označena država. Čim hitreje vpiši njeno ime.',
       icon: '⏱️',
-      image: '/modes/guess-country.svg',
+      image: `${ASSET_BASE}/modes/guess-country.svg`,
     },
     culturalLandmarks: {
       name: 'Kulturne znamenitosti',
       description: 'Poišči znamenite kulturne in zgodovinske spomenike Evrope.',
       icon: '🏛️',
-      image: '/modes/landmarks.svg',
+      image: `${ASSET_BASE}/modes/landmarks.svg`,
     },
     usa: {
       name: 'ZDA',
       description: 'Poišči ameriška mesta in znamenitosti v Združenih državah Amerike.',
       icon: '🗽',
-      image: '/modes/usa.svg',
+      image: `${ASSET_BASE}/modes/usa.svg`,
     },
     startAction: 'Začni igrati',
     loadingAction: 'Nalaganje vprašanj…',
@@ -110,7 +111,7 @@ export const gameText = {
     name: 'Zgodovina',
     description: 'Poišči prizorišča bitk, prepoznaj udeležence in beri zgodovinske zemljevide.',
     icon: '📜',
-    image: '/modes/history.svg',
+    image: `${ASSET_BASE}/modes/history.svg`,
     eraTitle: 'Izberi zgodovinsko obdobje',
     eraDescription: 'V vsakem krogu te čakajo vprašanja o lokacijah, udeležencih in zemljevidih.',
     eras: { ww1: 'Prva svetovna vojna', ww2: 'Druga svetovna vojna' },

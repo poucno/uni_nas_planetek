@@ -14,24 +14,41 @@ import {
   resumeMockCountryGuessGame,
   skipMockCountry,
 } from "../api/mockCountryGuess";
+import {
+  checkPoucnoCountryGuess,
+  createPoucnoCountryGuessGame,
+  finishPoucnoCountryGuessGame,
+  pausePoucnoCountryGuessGame,
+  resumePoucnoCountryGuessGame,
+  skipPoucnoCountry,
+} from "../api/poucnoClient";
 
-const service = process.env.NEXT_PUBLIC_USE_MOCK_QUESTIONS === "true"
+const service = process.env.NEXT_PUBLIC_POUCNO_MODE === "true"
   ? {
-      checkCountryGuess: checkMockCountryGuess,
-      createCountryGuessGame: createMockCountryGuessGame,
-      finishCountryGuessGame: finishMockCountryGuessGame,
-      pauseCountryGuessGame: pauseMockCountryGuessGame,
-      resumeCountryGuessGame: resumeMockCountryGuessGame,
-      skipCountry: skipMockCountry,
+      checkCountryGuess: checkPoucnoCountryGuess,
+      createCountryGuessGame: createPoucnoCountryGuessGame,
+      finishCountryGuessGame: finishPoucnoCountryGuessGame,
+      pauseCountryGuessGame: pausePoucnoCountryGuessGame,
+      resumeCountryGuessGame: resumePoucnoCountryGuessGame,
+      skipCountry: skipPoucnoCountry,
     }
-  : {
-      checkCountryGuess: checkApiCountryGuess,
-      createCountryGuessGame: createApiCountryGuessGame,
-      finishCountryGuessGame: finishApiCountryGuessGame,
-      pauseCountryGuessGame: pauseApiCountryGuessGame,
-      resumeCountryGuessGame: resumeApiCountryGuessGame,
-      skipCountry: skipApiCountry,
-    };
+  : process.env.NEXT_PUBLIC_USE_MOCK_QUESTIONS === "true"
+    ? {
+        checkCountryGuess: checkMockCountryGuess,
+        createCountryGuessGame: createMockCountryGuessGame,
+        finishCountryGuessGame: finishMockCountryGuessGame,
+        pauseCountryGuessGame: pauseMockCountryGuessGame,
+        resumeCountryGuessGame: resumeMockCountryGuessGame,
+        skipCountry: skipMockCountry,
+      }
+    : {
+        checkCountryGuess: checkApiCountryGuess,
+        createCountryGuessGame: createApiCountryGuessGame,
+        finishCountryGuessGame: finishApiCountryGuessGame,
+        pauseCountryGuessGame: pauseApiCountryGuessGame,
+        resumeCountryGuessGame: resumeApiCountryGuessGame,
+        skipCountry: skipApiCountry,
+      };
 
 export const {
   checkCountryGuess,

@@ -54,6 +54,7 @@ import {
   skipCountry,
 } from '@/service/countryGuessService';
 import { checkQuestionAnswer, getLeaderboard, getQuestionsForType } from '@/service/questionsService';
+import { registerCustomMapQuestions } from '@/api/poucnoClient';
 import { formatCoordinates, formatPlaceName, formatTime, gameText } from './gameText';
 import { useCompactViewport } from './useCompactViewport';
 import { GAME_MODES, HISTORY_MODE, type GameData, type GameMode, type GamePhase, type QuestionResult, useGame } from './useGame';
@@ -208,6 +209,16 @@ function Game() {
   const startedAtRef = useRef<number>(Date.now());
   const postedResultRef = useRef(false);
   const autoStartedRef = useRef(false);
+  const [pendingCustomQuestions, setPendingCustomQuestions] = useState<
+    {
+      question: string;
+      hint?: string | null;
+      latitude: number;
+      longitude: number;
+      locationName?: string | null;
+      fact?: string | null;
+    }[] | null
+  >(null);
   const [isLocalCoop, setIsLocalCoop] = useState(false);
   const [isLocalCoopOpen, setIsLocalCoopOpen] = useState(false);
   const [localPlayers, setLocalPlayers] = useState<string[]>(defaultLocalPlayers);
@@ -868,8 +879,66 @@ function Game() {
 
   useEffect(() => {
     if (!embedConfig.isEmbedded) return;
+
+    const handleParentMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent || typeof event.data !== 'string') return;
+      try {
+        const parsed = JSON.parse(event.data) as {
+          type?: string;
+          questions?: {
+            question?: string;
+            hint?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            locationName?: string | null;
+            fact?: string | null;
+          }[];
+        };
+        if (parsed.type === 'start' && Array.isArray(parsed.questions)) {
+          const valid = parsed.questions.filter(
+            (q): q is {
+              question: string;
+              hint?: string | null;
+              latitude: number;
+              longitude: number;
+              locationName?: string | null;
+              fact?: string | null;
+            } =>
+              typeof q.question === 'string' &&
+              typeof q.latitude === 'number' &&
+              Number.isFinite(q.latitude) &&
+              typeof q.longitude === 'number' &&
+              Number.isFinite(q.longitude),
+          );
+          if (valid.length > 0) {
+            setPendingCustomQuestions(valid);
+          }
+        }
+      } catch {
+        // Ignore malformed messages
+      }
+    };
+
+    window.addEventListener('message', handleParentMessage);
     postGameReady();
+    return () => window.removeEventListener('message', handleParentMessage);
   }, [embedConfig.isEmbedded]);
+
+  useEffect(() => {
+    if (!embedConfig.isEmbedded || !isMapLoaded || !pendingCustomQuestions) return;
+    const questions = registerCustomMapQuestions(pendingCustomQuestions);
+    setPendingCustomQuestions(null);
+    autoStartedRef.current = true;
+    savedResultRef.current = false;
+    postedResultRef.current = false;
+    startedAtRef.current = Date.now();
+    clearMap();
+    dispatch({
+      type: 'modeLoaded',
+      mode: GAME_MODES[0],
+      questions,
+    });
+  }, [dispatch, embedConfig.isEmbedded, isMapLoaded, pendingCustomQuestions]);
 
   useEffect(() => {
     if (!embedConfig.isEmbedded || !isMapLoaded || !embedConfig.modeId || autoStartedRef.current) return;

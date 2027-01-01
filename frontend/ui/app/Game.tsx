@@ -75,7 +75,7 @@ import {
   upsertLocalScore,
   type LocalLeaderboardsByMode,
 } from './localCoop';
-import { parseEmbedConfig, postGameReady, postGameResult } from './embedBridge';
+import { parseEmbedConfig, postGameExit, postGameReady, postGameResult } from './embedBridge';
 import styles from './page.module.css';
 
 const EuropeMap = dynamic(() => import('./EuropeMapClient'), { ssr: false });
@@ -209,6 +209,16 @@ function Game() {
   const startedAtRef = useRef<number>(Date.now());
   const postedResultRef = useRef(false);
   const autoStartedRef = useRef(false);
+  const lastCustomQuestionsRef = useRef<
+    {
+      question: string;
+      hint?: string | null;
+      latitude: number;
+      longitude: number;
+      locationName?: string | null;
+      fact?: string | null;
+    }[] | null
+  >(null);
   const [pendingCustomQuestions, setPendingCustomQuestions] = useState<
     {
       question: string;
@@ -219,6 +229,7 @@ function Game() {
       fact?: string | null;
     }[] | null
   >(null);
+  const isEmbeddedAutoLaunch = embedConfig.isEmbedded && (embedConfig.modeId !== null || embedConfig.isCustom);
   const [isLocalCoop, setIsLocalCoop] = useState(false);
   const [isLocalCoopOpen, setIsLocalCoopOpen] = useState(false);
   const [localPlayers, setLocalPlayers] = useState<string[]>(defaultLocalPlayers);
@@ -378,6 +389,10 @@ function Game() {
   };
 
   const back = () => {
+    if (embedConfig.isEmbedded && !isChoosingHistoryEra) {
+      postGameExit();
+      return;
+    }
     resetGame(isChoosingHistoryEra ? 'selecting' : 'ready');
     setIsChoosingHistoryEra(false);
   };
@@ -386,9 +401,38 @@ function Game() {
       void finishCountryGuess();
       return;
     }
+    if (embedConfig.isEmbedded) {
+      if (isEmbeddedAutoLaunch) {
+        postGameExit();
+      } else {
+        resetGame('selecting');
+      }
+      return;
+    }
     resetGame('ready');
   };
   const newGame = () => resetGame('selecting');
+  const handleHome = () => {
+    if (embedConfig.isEmbedded) {
+      postGameExit();
+      return;
+    }
+    resetGame('ready');
+  };
+  const handleReplay = () => {
+    if (embedConfig.isEmbedded && embedConfig.isCustom && lastCustomQuestionsRef.current) {
+      setPendingCustomQuestions(lastCustomQuestionsRef.current);
+      return;
+    }
+    if (embedConfig.isEmbedded && embedConfig.modeId) {
+      const mode = GAME_MODES.find((candidate) => candidate.id === embedConfig.modeId);
+      if (mode) {
+        void selectMode(mode, mode.kind === 'history' ? embedConfig.era : undefined);
+        return;
+      }
+    }
+    newGame();
+  };
   const pause = async () => {
     dispatch({ type: 'phase', phase: 'paused' });
     if (!game.countryGuessGameId) return;
@@ -911,6 +955,7 @@ function Game() {
               Number.isFinite(q.longitude),
           );
           if (valid.length > 0) {
+            lastCustomQuestionsRef.current = valid;
             setPendingCustomQuestions(valid);
           }
         }
@@ -941,11 +986,17 @@ function Game() {
   }, [dispatch, embedConfig.isEmbedded, isMapLoaded, pendingCustomQuestions]);
 
   useEffect(() => {
-    if (!embedConfig.isEmbedded || !isMapLoaded || !embedConfig.modeId || autoStartedRef.current) return;
-    const mode = GAME_MODES.find((candidate) => candidate.id === embedConfig.modeId);
-    if (!mode) return;
+    if (!embedConfig.isEmbedded || !isMapLoaded || autoStartedRef.current) return;
+    if (embedConfig.isCustom) return;
+    if (embedConfig.modeId) {
+      const mode = GAME_MODES.find((candidate) => candidate.id === embedConfig.modeId);
+      if (!mode) return;
+      autoStartedRef.current = true;
+      void selectMode(mode, mode.kind === 'history' ? embedConfig.era : undefined);
+      return;
+    }
     autoStartedRef.current = true;
-    void selectMode(mode, mode.kind === 'history' ? embedConfig.era : undefined);
+    dispatch({ type: 'phase', phase: 'selecting' });
   });
 
   useEffect(() => {
@@ -1039,29 +1090,35 @@ function Game() {
           }
         >
           {gameState === 'ready' && (
-            <div className={styles.startButton}>
-              <GameButton
-                type="start"
-                disabled={!isMapLoaded}
-                ariaLabel={gameText.modes.startAction}
-                title={gameText.modes.startAction}
-                onClick={start}
-              />
-              {!isMapLoaded && (
-                <LoadingSpinner
-                  className={styles.startSpinner}
-                  role="status"
-                  aria-label={gameText.map.loadingState}
+            embedConfig.isEmbedded ? (
+              <div className={styles.startButton}>
+                <AppLoadingSpinner label={gameText.map.loadingState} />
+              </div>
+            ) : (
+              <div className={styles.startButton}>
+                <GameButton
+                  type="start"
+                  disabled={!isMapLoaded}
+                  ariaLabel={gameText.modes.startAction}
+                  title={gameText.modes.startAction}
+                  onClick={start}
                 />
-              )}
-            </div>
+                {!isMapLoaded && (
+                  <LoadingSpinner
+                    className={styles.startSpinner}
+                    role="status"
+                    aria-label={gameText.map.loadingState}
+                  />
+                )}
+              </div>
+            )
           )}
           {isQuizComplete && (
             isLocalCoop ? (
               <LocalGameSummary
                 players={localPlayerScores}
-                onReplay={newGame}
-                onHome={() => resetGame('ready')}
+                onReplay={handleReplay}
+                onHome={handleHome}
               />
             ) : (
               <ResultSummary
@@ -1073,8 +1130,8 @@ function Game() {
                   ...result,
                   review: reviewFor(result.review),
                 }))}
-                onReplay={newGame}
-                onHome={() => resetGame('ready')}
+                onReplay={handleReplay}
+                onHome={handleHome}
                 content={isCountryGuess ? COUNTRY_GUESS_SUMMARY_CONTENT : RESULT_SUMMARY_CONTENT}
                 stat={
                   isCountryGuess
@@ -1099,7 +1156,7 @@ function Game() {
           ))}
         </div>
       )}
-      {gameState === 'ready' && (
+      {gameState === 'ready' && !embedConfig.isEmbedded && (
         <>
           <FloatingPanel position="top-left" priority="high" className={styles.readyControls}>
             <button
@@ -1118,19 +1175,17 @@ function Game() {
                 : gameText.localCoop.buttonLabel}
             </button>
           </FloatingPanel>
-          {!embedConfig.isEmbedded && (
-            <FloatingPanel position="top-right" priority="high">
-              <AccountControls
-                user={auth.user}
-                onLogin={() => setIsAuthOpen(true)}
-                onOpenProfile={() => setIsProfileOpen(true)}
-                onLogout={() => {
-                  setIsProfileOpen(false);
-                  auth.logout();
-                }}
-              />
-            </FloatingPanel>
-          )}
+          <FloatingPanel position="top-right" priority="high">
+            <AccountControls
+              user={auth.user}
+              onLogin={() => setIsAuthOpen(true)}
+              onOpenProfile={() => setIsProfileOpen(true)}
+              onLogout={() => {
+                setIsProfileOpen(false);
+                auth.logout();
+              }}
+            />
+          </FloatingPanel>
         </>
       )}
       {gameState === 'started' && (
@@ -1295,7 +1350,7 @@ function Game() {
           )}
         </>
       )}
-      {(!game.activeMode || isQuizComplete) && (
+      {!embedConfig.isEmbedded && (!game.activeMode || isQuizComplete) && (
         <Leaderboards
           entries={isLocalCoop ? toLocalLeaderboardEntries(localLeaderboards[leaderboardModeId]) : leaderboards}
           currentPlayerName={currentPlayer}

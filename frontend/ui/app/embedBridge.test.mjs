@@ -7,19 +7,22 @@ test('parseEmbedConfig returns defaults for empty query', () => {
     isEmbedded: false,
     modeId: null,
     era: undefined,
+    isCustom: false,
   });
 });
 
-test('parseEmbedConfig parses embed flag, mode id, and history era', () => {
+test('parseEmbedConfig parses embed flag, mode id, history era, and custom flag', () => {
   assert.deepEqual(parseEmbedConfig('?embed=1&mode=4&era=ww2'), {
     isEmbedded: true,
     modeId: 4,
     era: 'ww2',
+    isCustom: false,
   });
-  assert.deepEqual(parseEmbedConfig('?embed=true&mode=1'), {
+  assert.deepEqual(parseEmbedConfig('?embed=true&custom=1'), {
     isEmbedded: true,
-    modeId: 1,
+    modeId: null,
     era: undefined,
+    isCustom: true,
   });
 });
 
@@ -28,5 +31,6 @@ test('parseEmbedConfig ignores invalid mode and era values', () => {
     isEmbedded: false,
     modeId: null,
     era: undefined,
+    isCustom: false,
   });
 });

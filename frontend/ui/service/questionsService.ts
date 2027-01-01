@@ -1,9 +1,4 @@
 import {
-  checkQuestionAnswer as checkApiQuestionAnswer,
-  getLeaderboard as getApiLeaderboard,
-  getQuestionsForType as getApiQuestionsForType,
-} from "../api/apiQuestionsService";
-import {
   checkMockQuestionAnswer,
   getMockLeaderboard,
   getMockQuestionsForType,
@@ -21,23 +16,17 @@ import type {
   QuestionType,
 } from "../api/types";
 
-const service = process.env.NEXT_PUBLIC_POUCNO_MODE === "true"
+const service = process.env.NEXT_PUBLIC_USE_MOCK_QUESTIONS === "true"
   ? {
+      checkQuestionAnswer: checkMockQuestionAnswer,
+      getLeaderboard: getMockLeaderboard,
+      getQuestionsForType: getMockQuestionsForType,
+    }
+  : {
       checkQuestionAnswer: checkPoucnoQuestionAnswer,
       getLeaderboard: getPoucnoLeaderboard,
       getQuestionsForType: getPoucnoQuestionsForType,
-    }
-  : process.env.NEXT_PUBLIC_USE_MOCK_QUESTIONS === "true"
-    ? {
-        checkQuestionAnswer: checkMockQuestionAnswer,
-        getLeaderboard: getMockLeaderboard,
-        getQuestionsForType: getMockQuestionsForType,
-      }
-    : {
-        checkQuestionAnswer: checkApiQuestionAnswer,
-        getLeaderboard: getApiLeaderboard,
-        getQuestionsForType: getApiQuestionsForType,
-      };
+    };
 
 export const checkQuestionAnswer = (
   answer: CheckQuestionAnswer,
